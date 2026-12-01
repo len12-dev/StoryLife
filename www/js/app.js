@@ -20,8 +20,29 @@
   }
 
   // ---------- Timeline ----------
+  function renderFeed() {
+    var tl = $('#timeline'); tl.innerHTML = '';
+    if (!API.token()) { $('#empty').hidden = false; $('#empty').textContent = 'Connecte-toi à ton compte StoryLife (⚙) pour voir les stories publiques de tes amis.'; return; }
+    API.call('GET', '/feed').then(function (list) {
+      $('#empty').hidden = list.length > 0;
+      $('#empty').textContent = 'Rien pour l\'instant. Suis des amis avec le bouton « Suivre ».';
+      list.forEach(function (s) {
+        var b = document.createElement('button'); b.className = 'tile';
+        var el = document.createElement(s.type.indexOf('video') === 0 ? 'video' : 'img');
+        el.src = API.media(s.mediaUrl); if (el.tagName === 'VIDEO') { el.muted = true; el.playsInline = true; el.preload = 'metadata'; }
+        b.appendChild(el);
+        var badge = document.createElement('span'); badge.className = 'badge'; badge.textContent = '@' + s.author; b.appendChild(badge);
+        if (s.caption) { var c = document.createElement('span'); c.className = 'cap'; c.textContent = s.caption; b.appendChild(c); }
+        b.onclick = function () { window.open(API.media(s.mediaUrl), '_blank'); };
+        tl.appendChild(b);
+      });
+    }).catch(function (e) { $('#empty').hidden = false; $('#empty').textContent = 'Fil indisponible : ' + e.message; });
+  }
+
   function render() {
     urls.forEach(URL.revokeObjectURL); urls = [];
+    if (filter === 'feed') return renderFeed();
+    $('#empty').textContent = 'Aucune story pour l\'instant. Appuie sur + pour commencer ton histoire.';
     DB.all().then(function (list) {
       var tl = $('#timeline'); tl.innerHTML = '';
       list = list.filter(function (s) { return filter === 'all' || s.visibility === filter; });
@@ -72,7 +93,8 @@
   // ---------- Sync ----------
   function sync(story) {
     if (cfg.provider === 'local') return Promise.resolve();
-    return provider.put(remotePath(story), story.blob, story.type)
+    var up = provider.upload ? provider.upload(story) : provider.put(remotePath(story), story.blob, story.type);
+    return up
       .then(function () { story.synced = true; return DB.put(story); })
       .then(render)
       .catch(function (err) { console.warn('sync failed', err); });
@@ -83,6 +105,7 @@
       var todo = list.filter(function (s) { return !s.synced; });
       return todo.reduce(function (p, s) { return p.then(function () { return sync(s); }); }, Promise.resolve())
         .then(function () {
+          if (provider.hosted) return;
           var meta = list.map(function (s) { return { id: s.id, createdAt: s.createdAt, type: s.type, caption: s.caption, visibility: s.visibility, path: remotePath(s) }; });
           return provider.put('index.json', new Blob([JSON.stringify(meta)], { type: 'application/json' }), 'application/json');
         })
@@ -127,8 +150,9 @@
     form.querySelectorAll('[data-for]').forEach(function (d) { d.hidden = d.dataset.for !== form.provider.value; });
   }
   $('#btn-settings').onclick = function () {
-    Object.keys(cfg).forEach(function (k) { if (form[k]) form[k].value = cfg[k]; });
-    showProviderFields(); $('#sync-status').textContent = '';
+    form.use_proxy.checked = !!cfg.use_proxy;
+    Object.keys(cfg).forEach(function (k) { if (form[k] && form[k].type !== 'checkbox') form[k].value = cfg[k]; });
+    showProviderFields(); $('#sync-status').textContent = ''; refreshAccount();
     $('#settings').showModal();
   };
   form.provider.onchange = showProviderFields;
@@ -148,6 +172,51 @@
     cfg = readForm(); saveCfg(cfg); provider = Providers.create(cfg);
     if (prev !== cfg.provider) DB.all().then(function (l) { return Promise.all(l.map(function (s) { s.synced = false; return DB.put(s); })); }).then(render);
   });
+
+  // ---------- Account ----------
+  function gb(n) { return (n / 1073741824).toFixed(2) + ' Go'; }
+  function refreshAccount() {
+    var box = $('#account');
+    if (!API.token()) { box.dataset.state = 'out'; return; }
+    API.call('GET', '/me').then(function (me) {
+      box.dataset.state = 'in';
+      $('#account-name').textContent = '@' + me.username;
+      $('#account-usage').textContent = gb(me.storage.usedBytes) + ' / ' + gb(me.storage.quotaBytes) +
+        ' · prochaine archive zip dans ' + gb(me.storage.nextArchiveInBytes);
+      return API.call('GET', '/archives');
+    }).then(function (arch) {
+      var ul = $('#archives'); ul.innerHTML = '';
+      (arch || []).forEach(function (a) {
+        var li = document.createElement('li');
+        if (a.status === 'ready') {
+          var link = document.createElement('a'); link.href = API.media(a.downloadUrl); link.textContent =
+            new Date(a.createdAt).toLocaleDateString() + ' · ' + a.storyCount + ' stories · ' + gb(a.size);
+          li.appendChild(link);
+        } else li.textContent = 'Archive ' + a.status + '…';
+        ul.appendChild(li);
+      });
+    }).catch(function (e) { if (e.status === 401) { API.setToken(null); box.dataset.state = 'out'; } });
+  }
+  function authSubmit(path, body) {
+    $('#account-msg').textContent = '…';
+    API.call('POST', path, body).then(function (r) {
+      API.setToken(r.token); $('#account-msg').textContent = '';
+      if (cfg.provider === 'local') { cfg.provider = 'storylife'; saveCfg(cfg); provider = Providers.create(cfg); form.provider.value = 'storylife'; showProviderFields(); }
+      refreshAccount();
+    }).catch(function (e) {
+      $('#account-msg').textContent = { invalid_credentials: 'Identifiants incorrects.', already_exists: 'Nom ou e-mail déjà utilisé.' }[e.message] || e.message;
+    });
+  }
+  $('#btn-login').onclick = function () { authSubmit('/auth/login', { login: $('#acc-login').value, password: $('#acc-pass').value }); };
+  $('#btn-register').onclick = function () {
+    authSubmit('/auth/register', { username: $('#acc-user').value, email: $('#acc-login').value, password: $('#acc-pass').value });
+  };
+  $('#btn-logout').onclick = function () { API.call('POST', '/auth/logout').finally(function () { API.setToken(null); refreshAccount(); }); };
+  $('#btn-follow').onclick = function () {
+    var u = prompt('Nom d\'utilisateur à suivre :'); if (!u) return;
+    API.call('PUT', '/users/' + encodeURIComponent(u.replace(/^@/, '')) + '/follow')
+      .then(function () { alert('Tu suis @' + u.replace(/^@/, '')); }).catch(function (e) { alert(e.status === 404 ? 'Utilisateur introuvable.' : e.message); });
+  };
 
   // ---------- Export / import ----------
   function blobToDataURL(b) { return new Promise(function (r) { var fr = new FileReader(); fr.onload = function () { r(fr.result); }; fr.readAsDataURL(b); }); }

@@ -24,6 +24,7 @@
     <button role="tab" data-filter="all" class="active">Toutes</button>
     <button role="tab" data-filter="private">Privées</button>
     <button role="tab" data-filter="public">Publiques</button>
+    <button role="tab" data-filter="feed">Amis</button>
   </nav>
 
   <main id="timeline" class="timeline" aria-live="polite"></main>
@@ -66,11 +67,34 @@
   <!-- Settings -->
   <dialog id="settings">
     <form method="dialog" class="sheet" id="settings-form">
+      <h2>Compte StoryLife</h2>
+      <div id="account" data-state="out">
+        <div class="when-out">
+          <label>Nom d'utilisateur (inscription) <input id="acc-user" autocomplete="username"></label>
+          <label>E-mail (ou nom d'utilisateur pour se connecter) <input id="acc-login" autocomplete="email"></label>
+          <label>Mot de passe <input id="acc-pass" type="password" autocomplete="current-password"></label>
+          <div class="row">
+            <button type="button" id="btn-register" class="ghost">Créer un compte</button>
+            <button type="button" id="btn-login" class="primary">Se connecter</button>
+          </div>
+        </div>
+        <div class="when-in">
+          <p><strong id="account-name"></strong><br><span id="account-usage" class="hint"></span></p>
+          <p class="hint">Tous les 3 Go envoyés, tes stories sont regroupées dans une archive .zip à télécharger : tu gardes tout, gratuitement.</p>
+          <ul id="archives" class="hint"></ul>
+          <div class="row">
+            <button type="button" id="btn-follow" class="ghost">Suivre quelqu'un</button>
+            <button type="button" id="btn-logout" class="ghost">Se déconnecter</button>
+          </div>
+        </div>
+        <p id="account-msg" class="hint"></p>
+      </div>
       <h2>Stockage</h2>
-      <p class="hint">Tes stories sont toujours gardées sur l'appareil. Tu peux aussi les synchroniser vers ton propre cloud. Rien ne passe par un serveur StoryLife.</p>
+      <p class="hint">Tes stories sont toujours gardées sur l'appareil. Synchronise-les vers les 15 Go offerts par StoryLife, ou vers ton propre cloud (dans ce cas rien n'est stocké chez StoryLife).</p>
       <label>Fournisseur
         <select name="provider" id="provider">
           <option value="local">Appareil uniquement</option>
+          <option value="storylife">StoryLife (15 Go gratuits, compte requis)</option>
           <option value="webdav">WebDAV (Nextcloud, ownCloud, kDrive, NAS…)</option>
           <option value="s3">S3 compatible (AWS, Backblaze B2, Wasabi, MinIO…)</option>
         </select>
@@ -88,6 +112,7 @@
         <label>Secret key <input name="s3_secret" type="password"></label>
         <label>URL publique du bucket (pour les stories publiques) <input name="s3_public" type="url"></label>
       </div>
+      <label class="inline"><input type="checkbox" name="use_proxy" value="1"> Passer par le relais StoryLife (évite les soucis CORS dans le navigateur)</label>
       <p id="sync-status" class="hint"></p>
       <div class="row">
         <button type="button" id="btn-test" class="ghost">Tester</button>

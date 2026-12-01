@@ -10,7 +10,42 @@
  * Note: in a browser (PWA), the server has to allow CORS from the app's origin.
  * In the native Android/iOS apps, CapacitorHttp handles the requests natively, so no CORS is needed.
  */
+var API = (function () {
+  // Same origin when served by the StoryLife server (PWA); the hosted instance in the native apps.
+
+  var native = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  var BASE = !native && /^https?:$/.test(location.protocol) ? location.origin + '/api/v1' : 'https://storylife.len-studio.me/api/v1';
+  function token() { try { return localStorage.getItem('storylife.token'); } catch (e) { return null; } }
+  function call(method, path, body) {
+    var h = {}; var t = token();
+    if (t) h.Authorization = 'Bearer ' + t;
+    if (body && !(body instanceof FormData)) { h['Content-Type'] = 'application/json'; body = JSON.stringify(body); }
+    return fetch(BASE + path, { method: method, headers: h, body: body }).then(function (r) {
+      if (r.status === 204) return null;
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) { var e = new Error(j.error || ('HTTP ' + r.status)); e.status = r.status; throw e; }
+        return j;
+      });
+    });
+  }
+  return {
+    base: BASE, token: token, call: call,
+    setToken: function (t) { try { t ? localStorage.setItem('storylife.token', t) : localStorage.removeItem('storylife.token'); } catch (e) {} },
+    media: function (url) { var t = token(); return BASE.replace(/\/api\/v1$/, '') + url + (t ? '?token=' + encodeURIComponent(t) : ''); },
+    // fetch() through the StoryLife proxy, so WebDAV/S3 servers don't need CORS for the PWA
+    proxied: function (url, opts) {
+      var h = { Authorization: 'Bearer ' + token(), 'X-Target-URL': url };
+      Object.keys(opts.headers || {}).forEach(function (k) { h['X-Forward-' + k] = opts.headers[k]; });
+      return fetch(BASE + '/proxy', { method: opts.method, headers: h, body: opts.body });
+    }
+  };
+})();
+
 var Providers = (function () {
+  function net(cfg) {
+    var native = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform();
+    return cfg.use_proxy && !native && API.token() ? API.proxied : fetch.bind(window);
+  }
   function b64(s) { return btoa(unescape(encodeURIComponent(s))); }
   function join(base, path) { return base.replace(/\/+$/, '') + '/' + path; }
 
@@ -20,7 +55,7 @@ var Providers = (function () {
     function req(method, path, body, type) {
       var h = { Authorization: auth };
       if (type) h['Content-Type'] = type;
-      return fetch(join(cfg.webdav_url, path), { method: method, headers: h, body: body });
+      return net(cfg)(join(cfg.webdav_url, path), { method: method, headers: h, body: body });
     }
     function ensureDirs() {
       return Promise.all(['private', 'public'].map(function (d) { return req('MKCOL', d + '/'); }));
@@ -74,7 +109,7 @@ var Providers = (function () {
                 headers.authorization = 'AWS4-HMAC-SHA256 Credential=' + cfg.s3_key + '/' + scope +
                   ', SignedHeaders=' + names.join(';') + ', Signature=' + hex(sig);
                 delete headers.host;
-                return fetch(url.toString(), { method: method, headers: headers, body: body && method === 'PUT' ? buf : undefined });
+                return net(cfg)(url.toString(), { method: method, headers: headers, body: body && method === 'PUT' ? buf : undefined });
               });
           });
         });
@@ -92,6 +127,24 @@ var Providers = (function () {
     };
   }
 
+  // ---------- StoryLife hosted storage (15 GB free) ----------
+  function Hosted() {
+    return {
+      hosted: true,
+      test: function () { return API.call('GET', '/me'); },
+      upload: function (s) {
+        var fd = new FormData();
+        fd.append('id', s.id); fd.append('caption', s.caption || ''); fd.append('visibility', s.visibility);
+        fd.append('createdAt', String(s.createdAt));
+        fd.append('file', s.blob, s.id);
+        return API.call('POST', '/stories', fd).catch(function (e) { if (e.status !== 409) throw e; });
+      },
+      put: function () { return Promise.resolve(); },
+      remove: function (path) { return API.call('DELETE', '/stories/' + path.split('/').pop().split('.')[0]).catch(function () {}); },
+      publicUrl: function (path) { return API.base.replace(/\/api\/v1$/, '') + '/api/v1/media/' + path.split('/').pop().split('.')[0]; }
+    };
+  }
+
   function Local() {
     var noop = function () { return Promise.resolve(); };
     return { test: noop, put: noop, remove: noop, publicUrl: function () { return null; } };
@@ -101,6 +154,7 @@ var Providers = (function () {
     create: function (cfg) {
       if (cfg && cfg.provider === 'webdav') return WebDAV(cfg);
       if (cfg && cfg.provider === 's3') return S3(cfg);
+      if (cfg && cfg.provider === 'storylife') return Hosted();
       return Local();
     }
   };

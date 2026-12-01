@@ -1,0 +1,17 @@
+services:
+  storylife:
+    build: .
+    image: ghcr.io/len12-dev/storylife:latest
+    restart: unless-stopped
+    ports:
+      - "3000:3000"   # put a TLS reverse proxy (Caddy/Traefik/EliteCompute's) in front for storylife.len-studio.me
+    environment:
+      DEFAULT_QUOTA_BYTES: "16106127360"   # 15 GiB per account
+      ARCHIVE_EVERY_BYTES: "3221225472"    # auto zip every 3 GiB uploaded
+      MAX_UPLOAD_BYTES: "1073741824"       # 1 GiB per file
+      ALLOW_REGISTRATION: "true"
+    volumes:
+      - storylife-data:/data
+
+volumes:
+  storylife-data:

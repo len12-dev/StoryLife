@@ -58,3 +58,10 @@ dialog::backdrop { background: rgba(0,0,0,.6); }
 .viewer-bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; align-items: center;
   gap: 8px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgba(0,0,0,.8)); flex-wrap: wrap; }
 .viewer-bar button { color: #fff; border-color: rgba(255,255,255,.4); }
+
+#account[data-state="out"] .when-in, #account[data-state="in"] .when-out { display: none; }
+.when-out, .when-in { display: flex; flex-direction: column; gap: 12px; }
+.sheet label.inline { flex-direction: row; align-items: center; gap: 8px; }
+.sheet label.inline input { width: auto; }
+#archives { margin: 0; padding-left: 18px; }
+#archives a { color: var(--accent); }
