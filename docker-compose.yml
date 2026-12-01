@@ -4,14 +4,28 @@ services:
     image: ghcr.io/len12-dev/storylife:latest
     restart: unless-stopped
     ports:
-      - "3000:3000"   # put a TLS reverse proxy (Caddy/Traefik/EliteCompute's) in front for storylife.len-studio.me
+      - "127.0.0.1:18468:3000"   # Cloudflare Tunnel: storylife.len-studio.me -> http://127.0.0.1:18468
+    env_file: .env
     environment:
       DEFAULT_QUOTA_BYTES: "16106127360"   # 15 GiB per account
       ARCHIVE_EVERY_BYTES: "3221225472"    # auto zip every 3 GiB uploaded
       MAX_UPLOAD_BYTES: "1073741824"       # 1 GiB per file
       ALLOW_REGISTRATION: "true"
+      MODERATION_WEBHOOK_URL: http://pdq:8000/scan
+      MODERATION_REPORT_THRESHOLD: "3"
     volumes:
       - storylife-data:/data
+    depends_on: [pdq]
+
+  # PDQ (Meta) perceptual-hash matching of shared stories. Not exposed outside the compose network.
+  pdq:
+    build: ./moderation
+    image: ghcr.io/len12-dev/storylife-pdq:latest
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - pdq-data:/data          # pdq-hashes.txt lives here
 
 volumes:
   storylife-data:
+  pdq-data:

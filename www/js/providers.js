@@ -136,8 +136,16 @@ var Providers = (function () {
         var fd = new FormData();
         fd.append('id', s.id); fd.append('caption', s.caption || ''); fd.append('visibility', s.visibility);
         fd.append('createdAt', String(s.createdAt));
-        fd.append('file', s.blob, s.id);
-        return API.call('POST', '/stories', fd).catch(function (e) { if (e.status !== 409) throw e; });
+        // Private stories are end-to-end encrypted before leaving the device.
+        var body = s.visibility !== 'private' ? Promise.resolve(s.blob) : DB.kvGet('storyKey').then(function (key) {
+          if (!key) throw new Error('Clé de chiffrement absente : reconnecte-toi.');
+          fd.append('mime', s.type);
+          return SLCrypto.encryptBlob(key, s.blob);
+        });
+        return body.then(function (blob) {
+          fd.append('file', blob, s.id);
+          return API.call('POST', '/stories', fd);
+        }).catch(function (e) { if (e.status !== 409) throw e; });
       },
       put: function () { return Promise.resolve(); },
       remove: function (path) { return API.call('DELETE', '/stories/' + path.split('/').pop().split('.')[0]).catch(function () {}); },

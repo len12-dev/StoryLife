@@ -1,5 +1,5 @@
-var CACHE = 'storylife-v2';
-var ASSETS = ['./', 'index.html', 'style.css', 'js/db.js', 'js/providers.js', 'js/app.js', 'manifest.webmanifest', 'icons/icon.svg'];
+var CACHE = 'storylife-v3';
+var ASSETS = ['./', 'index.html', 'style.css', 'js/db.js', 'js/crypto.js', 'js/providers.js', 'js/app.js', 'manifest.webmanifest', 'icons/icon.svg'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ASSETS); }));

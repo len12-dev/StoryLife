@@ -33,7 +33,7 @@
         b.appendChild(el);
         var badge = document.createElement('span'); badge.className = 'badge'; badge.textContent = '@' + s.author; b.appendChild(badge);
         if (s.caption) { var c = document.createElement('span'); c.className = 'cap'; c.textContent = s.caption; b.appendChild(c); }
-        b.onclick = function () { window.open(API.media(s.mediaUrl), '_blank'); };
+        b.onclick = function () { openViewer(s); };
         tl.appendChild(b);
       });
     }).catch(function (e) { $('#empty').hidden = false; $('#empty').textContent = 'Fil indisponible : ' + e.message; });
@@ -54,7 +54,7 @@
         var b = document.createElement('button'); b.className = 'tile';
         b.appendChild(mediaEl(s.blob, s.type));
         var badge = document.createElement('span'); badge.className = 'badge';
-        badge.textContent = (s.visibility === 'public' ? '🌍' : '🔒') + (s.synced ? ' ☁' : '');
+        badge.textContent = (s.visibility === 'public' ? '👥' : '🔒') + (s.synced ? ' ☁' : '');
         b.appendChild(badge);
         if (s.caption) { var c = document.createElement('span'); c.className = 'cap'; c.textContent = s.caption; b.appendChild(c); }
         b.onclick = function () { openViewer(s); };
@@ -117,10 +117,25 @@
   // ---------- Viewer ----------
   function openViewer(s) {
     current = s;
-    var m = $('#viewer-media'); m.innerHTML = ''; m.appendChild(mediaEl(s.blob, s.type, true));
-    $('#viewer-meta').textContent = new Date(s.createdAt).toLocaleString() + (s.caption ? ' · ' + s.caption : '');
+    var remote = !s.blob, m = $('#viewer-media'); m.innerHTML = '';
+    if (remote) {
+      var el = document.createElement(s.type.indexOf('video') === 0 ? 'video' : 'img');
+      el.src = API.media(s.mediaUrl); if (el.tagName === 'VIDEO') { el.controls = true; el.playsInline = true; }
+      m.appendChild(el);
+    } else m.appendChild(mediaEl(s.blob, s.type, true));
+    $('#viewer-share').hidden = $('#viewer-delete').hidden = remote;
+    $('#viewer-report').hidden = !remote;
+    $('#viewer-meta').textContent = (remote ? '@' + s.author + ' · ' : '') + new Date(s.createdAt).toLocaleString() + (s.caption ? ' · ' + s.caption : '');
     $('#viewer').showModal();
   }
+  $('#viewer-report').onclick = function () {
+    var reasons = { '1': 'child_safety', '2': 'illegal', '3': 'violence', '4': 'harassment', '5': 'nudity', '6': 'spam', '7': 'other' };
+    var r = prompt('Signaler cette story :\n1. Mise en danger d\'enfant\n2. Contenu illégal\n3. Violence\n4. Harcèlement\n5. Nudité\n6. Spam\n7. Autre\n\nNuméro :');
+    if (!reasons[r]) return;
+    API.call('POST', '/stories/' + current.id + '/report', { reason: reasons[r] })
+      .then(function () { alert('Merci, le signalement a été transmis à la modération.'); $('#viewer').close(); render(); })
+      .catch(function (e) { alert(e.message); });
+  };
   $('#viewer-close').onclick = function () { $('#viewer').close(); };
   $('#viewer-delete').onclick = function () {
     if (!current || !confirm('Supprimer cette story ?')) return;
@@ -180,7 +195,7 @@
     if (!API.token()) { box.dataset.state = 'out'; return; }
     API.call('GET', '/me').then(function (me) {
       box.dataset.state = 'in';
-      $('#account-name').textContent = '@' + me.username;
+      $('#account-name').textContent = '@' + me.username; refreshFriends();
       $('#account-usage').textContent = gb(me.storage.usedBytes) + ' / ' + gb(me.storage.quotaBytes) +
         ' · prochaine archive zip dans ' + gb(me.storage.nextArchiveInBytes);
       return API.call('GET', '/archives');
@@ -197,26 +212,61 @@
       });
     }).catch(function (e) { if (e.status === 401) { API.setToken(null); box.dataset.state = 'out'; } });
   }
-  function authSubmit(path, body) {
-    $('#account-msg').textContent = '…';
-    API.call('POST', path, body).then(function (r) {
-      API.setToken(r.token); $('#account-msg').textContent = '';
+  // Password never leaves the device: PBKDF2 gives an auth key (sent) + a wrap key (kept) for E2E encryption.
+  function authSubmit(mode) {
+    var login = $('#acc-login').value.trim(), pw = $('#acc-pass').value, msg = $('#account-msg');
+    if (pw.length < 8) { msg.textContent = 'Mot de passe : 8 caractères minimum.'; return; }
+    msg.textContent = 'Dérivation des clés…';
+    var saltP = mode === 'register' ? Promise.resolve(SLCrypto.newSalt())
+      : API.call('GET', '/auth/salt?login=' + encodeURIComponent(login)).then(function (r) { return r.salt; });
+    var salt;
+    saltP.then(function (s) { salt = s; return SLCrypto.derive(pw, salt); }).then(function (k) {
+      if (mode === 'login') {
+        return API.call('POST', '/auth/login', { login: login, password: k.authKey }).then(function (r) {
+          return SLCrypto.unwrapStoryKey(k.wrapKey, r.wrappedKey).then(function (key) { return { r: r, key: key }; });
+        });
+      }
+      return SLCrypto.createStoryKey(k.wrapKey).then(function (sk) {
+        return API.call('POST', '/auth/register', { username: $('#acc-user').value.trim(), email: login,
+          password: k.authKey, salt: salt, wrappedKey: sk.wrapped })
+          // keep a non-extractable copy on this device
+          .then(function (r) { return SLCrypto.unwrapStoryKey(k.wrapKey, sk.wrapped).then(function (key) { return { r: r, key: key }; }); });
+      });
+    }).then(function (o) {
+      API.setToken(o.r.token); $('#acc-pass').value = ''; msg.textContent = '';
+      return DB.kvSet('storyKey', o.key);
+    }).then(function () {
       if (cfg.provider === 'local') { cfg.provider = 'storylife'; saveCfg(cfg); provider = Providers.create(cfg); form.provider.value = 'storylife'; showProviderFields(); }
       refreshAccount();
     }).catch(function (e) {
-      $('#account-msg').textContent = { invalid_credentials: 'Identifiants incorrects.', already_exists: 'Nom ou e-mail déjà utilisé.' }[e.message] || e.message;
+      msg.textContent = { invalid_credentials: 'Identifiants incorrects.', already_exists: 'Nom ou e-mail déjà utilisé.' }[e.message] || e.message;
     });
   }
-  $('#btn-login').onclick = function () { authSubmit('/auth/login', { login: $('#acc-login').value, password: $('#acc-pass').value }); };
-  $('#btn-register').onclick = function () {
-    authSubmit('/auth/register', { username: $('#acc-user').value, email: $('#acc-login').value, password: $('#acc-pass').value });
+  $('#btn-login').onclick = function () { authSubmit('login'); };
+  $('#btn-register').onclick = function () { authSubmit('register'); };
+  $('#btn-logout').onclick = function () {
+    API.call('POST', '/auth/logout').catch(function () {}).then(function () { API.setToken(null); return DB.kvSet('storyKey'); }).then(refreshAccount);
   };
-  $('#btn-logout').onclick = function () { API.call('POST', '/auth/logout').finally(function () { API.setToken(null); refreshAccount(); }); };
+  function follow(name) {
+    return API.call('PUT', '/users/' + encodeURIComponent(name.replace(/^@/, '')) + '/follow');
+  }
   $('#btn-follow').onclick = function () {
-    var u = prompt('Nom d\'utilisateur à suivre :'); if (!u) return;
-    API.call('PUT', '/users/' + encodeURIComponent(u.replace(/^@/, '')) + '/follow')
-      .then(function () { alert('Tu suis @' + u.replace(/^@/, '')); }).catch(function (e) { alert(e.status === 404 ? 'Utilisateur introuvable.' : e.message); });
+    var u = prompt('Nom d\'utilisateur à ajouter en ami :'); if (!u) return;
+    follow(u).then(function () { alert('Demande envoyée à @' + u.replace(/^@/, '') + '. Vous serez amis quand il ou elle t\'ajoutera aussi.'); refreshFriends(); })
+      .catch(function (e) { alert(e.status === 404 ? 'Utilisateur introuvable.' : e.message); });
   };
+  function refreshFriends() {
+    API.call('GET', '/friends').then(function (f) {
+      var box = $('#friends'); box.innerHTML = '';
+      f.requests.forEach(function (name) {
+        var li = document.createElement('li'); li.textContent = '@' + name + ' veut être ton ami ';
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'ghost'; b.textContent = 'Accepter';
+        b.onclick = function () { follow(name).then(refreshFriends); };
+        li.appendChild(b); box.appendChild(li);
+      });
+      f.friends.forEach(function (name) { var li = document.createElement('li'); li.textContent = '👥 @' + name; box.appendChild(li); });
+    }).catch(function () {});
+  }
 
   // ---------- Export / import ----------
   function blobToDataURL(b) { return new Promise(function (r) { var fr = new FileReader(); fr.onload = function () { r(fr.result); }; fr.readAsDataURL(b); }); }

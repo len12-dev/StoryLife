@@ -13,7 +13,9 @@ export function openDb(dataDir) {
       id INTEGER PRIMARY KEY,
       username TEXT UNIQUE NOT NULL COLLATE NOCASE,
       email TEXT UNIQUE NOT NULL COLLATE NOCASE,
-      password TEXT NOT NULL,
+      password TEXT NOT NULL,          -- scrypt(authKey); authKey is derived client-side, the real password never leaves the device
+      kdf_salt TEXT NOT NULL,          -- salt for the client-side PBKDF2
+      wrapped_key TEXT NOT NULL,       -- user's story key, encrypted client-side (server can't read it)
       quota_bytes INTEGER NOT NULL,
       used_bytes INTEGER NOT NULL DEFAULT 0,
       uploaded_since_archive INTEGER NOT NULL DEFAULT 0,
@@ -30,9 +32,21 @@ export function openDb(dataDir) {
       type TEXT NOT NULL,
       size INTEGER NOT NULL,
       caption TEXT NOT NULL DEFAULT '',
-      visibility TEXT NOT NULL CHECK (visibility IN ('private','public')),
+      visibility TEXT NOT NULL CHECK (visibility IN ('private','public')),  -- public = friends + friends of friends
       created_at INTEGER NOT NULL,
+      encrypted INTEGER NOT NULL DEFAULT 0,
+      sha256 TEXT NOT NULL DEFAULT '',
+      moderation TEXT NOT NULL DEFAULT 'ok' CHECK (moderation IN ('pending','ok','review','blocked')),
       archive_id INTEGER
+    );
+    CREATE TABLE IF NOT EXISTS reports (
+      id INTEGER PRIMARY KEY,
+      story_id TEXT NOT NULL REFERENCES stories(id) ON DELETE CASCADE,
+      reporter_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      reason TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      resolved INTEGER NOT NULL DEFAULT 0,
+      UNIQUE (story_id, reporter_id)
     );
     CREATE INDEX IF NOT EXISTS stories_user ON stories(user_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS stories_public ON stories(visibility, created_at DESC);

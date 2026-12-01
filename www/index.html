@@ -23,7 +23,7 @@
   <nav class="tabs" role="tablist">
     <button role="tab" data-filter="all" class="active">Toutes</button>
     <button role="tab" data-filter="private">Privées</button>
-    <button role="tab" data-filter="public">Publiques</button>
+    <button role="tab" data-filter="public">Partagées</button>
     <button role="tab" data-filter="feed">Amis</button>
   </nav>
 
@@ -41,8 +41,8 @@
       <div id="preview" class="preview"></div>
       <textarea id="caption" rows="2" maxlength="500" placeholder="Légende (optionnel)"></textarea>
       <fieldset class="visibility">
-        <label><input type="radio" name="vis" value="private" checked> 🔒 Privée</label>
-        <label><input type="radio" name="vis" value="public"> 🌍 Publique</label>
+        <label><input type="radio" name="vis" value="private" checked> 🔒 Privée (chiffrée)</label>
+        <label><input type="radio" name="vis" value="public"> 👥 Amis et amis d'amis</label>
       </fieldset>
       <div class="row">
         <button value="cancel" class="ghost">Annuler</button>
@@ -59,6 +59,7 @@
       <div>
         <button id="viewer-share" class="ghost">Partager</button>
         <button id="viewer-delete" class="ghost danger">Supprimer</button>
+        <button id="viewer-report" class="ghost danger" hidden>Signaler</button>
         <button id="viewer-close" class="ghost">✕</button>
       </div>
     </div>
@@ -80,10 +81,12 @@
         </div>
         <div class="when-in">
           <p><strong id="account-name"></strong><br><span id="account-usage" class="hint"></span></p>
+          <p class="hint">🔒 Tes stories privées sont chiffrées sur ton appareil avec une clé tirée de ton mot de passe : personne d'autre, pas même StoryLife, ne peut les voir. Si tu oublies ton mot de passe, elles ne pourront pas être récupérées depuis le serveur.</p>
           <p class="hint">Tous les 3 Go envoyés, tes stories sont regroupées dans une archive .zip à télécharger : tu gardes tout, gratuitement.</p>
           <ul id="archives" class="hint"></ul>
+          <ul id="friends" class="hint"></ul>
           <div class="row">
-            <button type="button" id="btn-follow" class="ghost">Suivre quelqu'un</button>
+            <button type="button" id="btn-follow" class="ghost">Ajouter un ami</button>
             <button type="button" id="btn-logout" class="ghost">Se déconnecter</button>
           </div>
         </div>
@@ -129,6 +132,7 @@
   </dialog>
 
   <script src="js/db.js"></script>
+  <script src="js/crypto.js"></script>
   <script src="js/providers.js"></script>
   <script src="js/app.js"></script>
 </body>

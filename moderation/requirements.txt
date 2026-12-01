@@ -1,0 +1,4 @@
+pdqhash==0.2.9
+numpy>=1.26,<3
+pillow>=10.4,<12
+pillow-heif>=0.18,<1

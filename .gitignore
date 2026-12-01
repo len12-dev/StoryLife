@@ -4,3 +4,4 @@ ios/
 *.keystore
 *.jks
 server/data/
+.env
