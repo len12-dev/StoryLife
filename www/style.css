@@ -68,3 +68,4 @@ dialog::backdrop { background: rgba(0,0,0,.6); }
 #friends { margin: 0; padding-left: 18px; list-style: none; }
 #friends li { margin: 4px 0; }
 [hidden] { display: none !important; }
+.local-only .cloud-only { display: none !important; }

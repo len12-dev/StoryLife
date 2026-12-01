@@ -5,7 +5,9 @@
 
   function loadCfg() { try { return JSON.parse(localStorage.getItem('storylife.cfg')) || { provider: 'local' }; } catch (e) { return { provider: 'local' }; } }
   function saveCfg(c) { try { localStorage.setItem('storylife.cfg', JSON.stringify(c)); } catch (e) {} }
-  var cfg = loadCfg();
+  var LOCAL = (window.STORYLIFE_CONFIG || {}).mode === 'local';
+  if (LOCAL) document.body.classList.add('local-only');
+  var cfg = LOCAL ? { provider: 'local' } : loadCfg();
   var provider = Providers.create(cfg);
 
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
@@ -54,7 +56,7 @@
         var b = document.createElement('button'); b.className = 'tile';
         b.appendChild(mediaEl(s.blob, s.type));
         var badge = document.createElement('span'); badge.className = 'badge';
-        badge.textContent = (s.visibility === 'public' ? '👥' : '🔒') + (s.synced ? ' ☁' : '');
+        badge.textContent = (s.visibility === 'public' ? '👥' : '🔒') + (s.synced && !LOCAL ? ' ☁' : '');
         b.appendChild(badge);
         if (s.caption) { var c = document.createElement('span'); c.className = 'cap'; c.textContent = s.caption; b.appendChild(c); }
         b.onclick = function () { openViewer(s); };
@@ -112,7 +114,7 @@
         .then(function () { $('#sync-status').textContent = '✓ ' + todo.length + ' story(s) envoyée(s).'; });
     }).catch(function (e) { $('#sync-status').textContent = '✗ ' + e.message; });
   }
-  window.addEventListener('online', syncAll);
+  if (!LOCAL) window.addEventListener('online', syncAll);
 
   // ---------- Viewer ----------
   function openViewer(s) {
@@ -167,7 +169,7 @@
   $('#btn-settings').onclick = function () {
     form.use_proxy.checked = !!cfg.use_proxy;
     Object.keys(cfg).forEach(function (k) { if (form[k] && form[k].type !== 'checkbox') form[k].value = cfg[k]; });
-    showProviderFields(); $('#sync-status').textContent = ''; refreshAccount();
+    showProviderFields(); $('#sync-status').textContent = ''; if (!LOCAL) refreshAccount();
     $('#settings').showModal();
   };
   form.provider.onchange = showProviderFields;

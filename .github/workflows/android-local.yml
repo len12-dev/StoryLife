@@ -1,0 +1,29 @@
+name: Android APK (local only)
+
+# First Android build: private stories stored on the device only, no account, no network.
+on:
+  push:
+    paths: ['www/**', 'capacitor.config.json', 'package*.json', '.github/workflows/android-local.yml']
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - name: Local-only mode
+        run: echo "window.STORYLIFE_CONFIG = { mode: 'local' };" > www/js/config.js
+      - run: npx cap add android && npx cap sync android
+      - name: Camera / microphone permissions
+        run: sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#&\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />#' android/app/src/main/AndroidManifest.xml
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk StoryLife-local-debug.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: StoryLife-local-apk, path: StoryLife-local-debug.apk }

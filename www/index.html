@@ -20,7 +20,7 @@
     <button id="btn-settings" class="icon-btn" aria-label="Réglages">⚙</button>
   </header>
 
-  <nav class="tabs" role="tablist">
+  <nav class="tabs cloud-only" role="tablist">
     <button role="tab" data-filter="all" class="active">Toutes</button>
     <button role="tab" data-filter="private">Privées</button>
     <button role="tab" data-filter="public">Partagées</button>
@@ -40,7 +40,7 @@
     <form method="dialog" class="sheet">
       <div id="preview" class="preview"></div>
       <textarea id="caption" rows="2" maxlength="500" placeholder="Légende (optionnel)"></textarea>
-      <fieldset class="visibility">
+      <fieldset class="visibility cloud-only">
         <label><input type="radio" name="vis" value="private" checked> 🔒 Privée (chiffrée)</label>
         <label><input type="radio" name="vis" value="public"> 👥 Amis et amis d'amis</label>
       </fieldset>
@@ -68,6 +68,7 @@
   <!-- Settings -->
   <dialog id="settings">
     <form method="dialog" class="sheet" id="settings-form">
+      <div class="cloud-only">
       <h2>Compte StoryLife</h2>
       <div id="account" data-state="out">
         <div class="when-out">
@@ -122,15 +123,18 @@
         <button type="button" id="btn-sync" class="ghost">Synchroniser</button>
         <button value="save" class="primary">Enregistrer</button>
       </div>
+      </div>
       <h2>Données</h2>
       <div class="row">
         <button type="button" id="btn-export" class="ghost">Exporter (.json)</button>
         <label class="ghost button">Importer<input type="file" id="import" accept="application/json" hidden></label>
       </div>
+      <div class="row"><button value="close" class="ghost">Fermer</button></div>
       <p class="hint">StoryLife v<span id="version"></span>, libre et gratuit, pour toujours.</p>
     </form>
   </dialog>
 
+  <script src="js/config.js"></script>
   <script src="js/db.js"></script>
   <script src="js/crypto.js"></script>
   <script src="js/providers.js"></script>
