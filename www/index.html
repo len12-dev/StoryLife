@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111111">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="StoryLife">
+  <meta name="description" content="Turn your life into private and public stories. Free and forever.">
+  <title>StoryLife</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>StoryLife</h1>
+    <button id="btn-settings" class="icon-btn" aria-label="Réglages">⚙</button>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-filter="all" class="active">Toutes</button>
+    <button role="tab" data-filter="private">Privées</button>
+    <button role="tab" data-filter="public">Publiques</button>
+  </nav>
+
+  <main id="timeline" class="timeline" aria-live="polite"></main>
+  <p id="empty" class="empty" hidden>Aucune story pour l'instant. Appuie sur + pour commencer ton histoire.</p>
+
+  <label class="fab" aria-label="Nouvelle story">
+    +
+    <input id="capture" type="file" accept="image/*,video/*" capture="environment" hidden>
+  </label>
+
+  <!-- Composer -->
+  <dialog id="composer">
+    <form method="dialog" class="sheet">
+      <div id="preview" class="preview"></div>
+      <textarea id="caption" rows="2" maxlength="500" placeholder="Légende (optionnel)"></textarea>
+      <fieldset class="visibility">
+        <label><input type="radio" name="vis" value="private" checked> 🔒 Privée</label>
+        <label><input type="radio" name="vis" value="public"> 🌍 Publique</label>
+      </fieldset>
+      <div class="row">
+        <button value="cancel" class="ghost">Annuler</button>
+        <button value="save" id="btn-save" class="primary">Publier</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Viewer -->
+  <dialog id="viewer" class="viewer">
+    <div class="viewer-media" id="viewer-media"></div>
+    <div class="viewer-bar">
+      <span id="viewer-meta"></span>
+      <div>
+        <button id="viewer-share" class="ghost">Partager</button>
+        <button id="viewer-delete" class="ghost danger">Supprimer</button>
+        <button id="viewer-close" class="ghost">✕</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Settings -->
+  <dialog id="settings">
+    <form method="dialog" class="sheet" id="settings-form">
+      <h2>Stockage</h2>
+      <p class="hint">Tes stories sont toujours gardées sur l'appareil. Tu peux aussi les synchroniser vers ton propre cloud. Rien ne passe par un serveur StoryLife.</p>
+      <label>Fournisseur
+        <select name="provider" id="provider">
+          <option value="local">Appareil uniquement</option>
+          <option value="webdav">WebDAV (Nextcloud, ownCloud, kDrive, NAS…)</option>
+          <option value="s3">S3 compatible (AWS, Backblaze B2, Wasabi, MinIO…)</option>
+        </select>
+      </label>
+      <div data-for="webdav" hidden>
+        <label>URL du dossier <input name="webdav_url" type="url" placeholder="https://cloud.exemple.fr/remote.php/dav/files/moi/StoryLife/"></label>
+        <label>Utilisateur <input name="webdav_user" autocomplete="username"></label>
+        <label>Mot de passe d'application <input name="webdav_pass" type="password" autocomplete="current-password"></label>
+      </div>
+      <div data-for="s3" hidden>
+        <label>Endpoint <input name="s3_endpoint" type="url" placeholder="https://s3.eu-central-003.backblazeb2.com"></label>
+        <label>Région <input name="s3_region" placeholder="eu-central-003"></label>
+        <label>Bucket <input name="s3_bucket"></label>
+        <label>Access key <input name="s3_key"></label>
+        <label>Secret key <input name="s3_secret" type="password"></label>
+        <label>URL publique du bucket (pour les stories publiques) <input name="s3_public" type="url"></label>
+      </div>
+      <p id="sync-status" class="hint"></p>
+      <div class="row">
+        <button type="button" id="btn-test" class="ghost">Tester</button>
+        <button type="button" id="btn-sync" class="ghost">Synchroniser</button>
+        <button value="save" class="primary">Enregistrer</button>
+      </div>
+      <h2>Données</h2>
+      <div class="row">
+        <button type="button" id="btn-export" class="ghost">Exporter (.json)</button>
+        <label class="ghost button">Importer<input type="file" id="import" accept="application/json" hidden></label>
+      </div>
+      <p class="hint">StoryLife v<span id="version"></span>, libre et gratuit, pour toujours.</p>
+    </form>
+  </dialog>
+
+  <script src="js/db.js"></script>
+  <script src="js/providers.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

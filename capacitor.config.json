@@ -1,0 +1,8 @@
+{
+  "appId": "app.storylife",
+  "appName": "StoryLife",
+  "webDir": "www",
+  "plugins": {
+    "CapacitorHttp": { "enabled": true }
+  }
+}
