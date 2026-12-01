@@ -17,7 +17,8 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - run: npm ci
       - name: Local-only mode
-        run: echo "window.STORYLIFE_CONFIG = { mode: 'local' };" > www/js/config.js
+        run: |
+          echo "window.STORYLIFE_CONFIG = { mode: 'local' };" > www/js/config.js
       - run: npx cap add android && npx cap sync android
       - name: Camera / microphone permissions
         run: sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#&\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />#' android/app/src/main/AndroidManifest.xml
